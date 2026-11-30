@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#08131c" />
+<title>TIDEBREAK — Golden Hour Water Ride</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23ffb26b'/%3E%3Cstop offset='.5' stop-color='%23ff6a2e'/%3E%3Cstop offset='1' stop-color='%237ef6ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='27' fill='%230b2432' stroke='url(%23g)' stroke-width='5'/%3E%3Cpath d='M14 38c8-7 14 3 22-2s10-9 14-7' fill='none' stroke='url(%23g)' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./src/styles.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="brand-mini">
+        <span class="mark"></span>
+        <div><b>TIDEBREAK</b><em>SAPPHIRE ATOLL</em></div>
+      </div>
+
+      <div class="mission">
+        <span class="mission-label">BEACONS</span>
+        <div class="mission-value"><b id="ring-count">0</b><span>/</span><b id="ring-total">8</b></div>
+        <span class="mission-sub">COLLECT THE GLOWING GATES</span>
+      </div>
+
+      <div class="timer">
+        <span class="timer-label">LIGHT REMAINING</span>
+        <b id="timer">2:30</b>
+      </div>
+
+      <div class="minimap-wrap">
+        <canvas id="minimap" width="180" height="180"></canvas>
+        <div class="minimap-frame"></div>
+        <span class="minimap-n">N</span>
+      </div>
+    </div>
+
+    <button id="pause-btn" class="hud-icon hud-pause" type="button" aria-label="Pause run" title="Pause (Esc)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1.2"></rect><rect x="14" y="4" width="4" height="16" rx="1.2"></rect></svg>
+    </button>
+    <button id="mute-btn" class="hud-icon hud-mute" type="button" aria-label="Mute audio" aria-pressed="false" title="Mute (M)">
+      <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path class="wave" d="M16 8.4a5 5 0 0 1 0 7.2M18.6 5.8a8.5 8.5 0 0 1 0 12.4"></path></svg>
+      <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"></path><path class="wave" d="M16.5 9.5l5 5m0-5l-5 5"></path></svg>
+    </button>
+
+    <div class="speed">
+      <svg class="speed-arc" viewBox="0 0 140 84" aria-hidden="true">
+        <path class="arc-bg" d="M 14 72 A 56 56 0 0 1 126 72" />
+        <path id="speed-arc" class="arc-fg" d="M 14 72 A 56 56 0 0 1 126 72" />
+      </svg>
+      <div class="speed-num"><b id="speed">0</b><span>KM/H</span></div>
+      <div class="speed-tag">JETSKI · RX-9</div>
+    </div>
+
+    <div class="boost">
+      <div class="boost-head"><span>BOOST</span><em id="boost-pct">100</em></div>
+      <div class="boost-bar"><i id="boost-fill"></i></div>
+      <div class="boost-hint" id="boost-hint">SHIFT TO SURGE</div>
+    </div>
+
+    <div class="compass" id="compass">
+      <i id="compass-arrow"></i>
+      <span id="compass-dist">--</span>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <div class="hint" id="hint">W / S &nbsp;THROTTLE&nbsp;&nbsp;·&nbsp;&nbsp;A / D &nbsp;STEER&nbsp;&nbsp;·&nbsp;&nbsp;SHIFT &nbsp;BOOST&nbsp;&nbsp;·&nbsp;&nbsp;ESC &nbsp;PAUSE</div>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div id="stick" class="stick">
+      <div class="stick-ring"></div>
+      <div id="stick-knob" class="stick-knob"></div>
+      <span class="stick-label">STEER</span>
+    </div>
+    <button id="boost-btn" class="boost-btn" aria-label="Boost">BOOST</button>
+  </div>
+
+  <div id="menu">
+    <div class="menu-scrim"></div>
+    <div class="menu-top">
+      <div class="menu-logo"><span class="mark"></span> TIDEBREAK</div>
+      <div class="quality-chip">QUALITY <b id="quality-label">AUTO</b></div>
+    </div>
+
+    <div class="menu-content">
+      <div class="eyebrow"><span></span>GOLDEN HOUR · OPEN WATER</div>
+      <h1>TIDE<span>BREAK</span></h1>
+      <p class="lede">Rip across a living ocean. Chase the glowing beacons around Sapphire Atoll before the last light fades.</p>
+      <div class="start-row">
+        <button id="start-btn" aria-label="Start" class="start-btn">
+          <span class="btn-glow"></span>
+          <b>Start</b>
+          <small>BEGIN THE RIDE</small>
+        </button>
+        <div class="start-meta">
+          <div><b>08</b><span>BEACONS</span></div>
+          <div><b>2:30</b><span>ON THE CLOCK</span></div>
+        </div>
+      </div>
+      <div class="controls-row">
+        <div><kbd>W</kbd><kbd>S</kbd><span>THROTTLE</span></div>
+        <div><kbd>A</kbd><kbd>D</kbd><span>STEER</span></div>
+        <div><kbd>SHIFT</kbd><span>BOOST</span></div>
+        <div><kbd>R</kbd><span>RESET</span></div>
+      </div>
+      <div class="mobile-tip">TOUCH: drag the stick to steer &amp; throttle · hold BOOST</div>
+    </div>
+
+    <div class="menu-foot">
+      <div class="tag"><i></i>SAPPHIRE ATOLL · 18:42</div>
+      <div class="tag">SWELL 1.4 M · WIND 12 KT · WATER 27°C</div>
+    </div>
+    <div class="credit">REAL-TIME OCEAN · GERSTNER SWELL · PLANAR REFLECTIONS</div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <span class="panel-eyebrow">ENGINE IDLE</span>
+      <h2>PAUSED</h2>
+      <p>The swell keeps rolling without you.</p>
+      <div class="panel-actions">
+        <button id="resume-btn" class="solid-btn">Resume</button>
+        <button id="restart-btn" class="ghost-btn">Restart run</button>
+      </div>
+      <div class="panel-keys"><kbd>ESC</kbd> resume · <kbd>R</kbd> reset</div>
+    </div>
+  </div>
+
+  <div id="result" class="overlay hidden">
+    <div class="panel result-panel">
+      <span class="panel-eyebrow" id="result-eyebrow">RUN COMPLETE</span>
+      <h2 id="result-title">ATOLl CLEARED</h2>
+      <p id="result-sub">Every beacon lit before sundown.</p>
+      <div class="result-stats">
+        <div><span>BEACONS</span><b id="stat-rings">8 / 8</b></div>
+        <div><span>TIME LEFT</span><b id="stat-time">0:00</b></div>
+        <div><span>SCORE</span><b id="stat-score">0</b></div>
+      </div>
+      <div class="panel-actions">
+        <button id="again-btn" class="solid-btn" aria-label="Start">Ride again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="load-mark"><span class="mark"></span></div>
+    <div class="load-title">TIDEBREAK</div>
+    <div class="load-bar"><i id="load-fill"></i></div>
+    <div class="load-copy" id="load-copy">RAISING THE SWELL…</div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
