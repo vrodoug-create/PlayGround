@@ -690,6 +690,11 @@ kbd {
   white-space: nowrap;
 }
 
+/* ---------------- safe visuals ---------------- */
+html.safe-visuals * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+html.safe-visuals .grain,
+html.safe-visuals .vignette { opacity: 0.55; }
+
 /* ---------------- overlays ---------------- */
 
 .overlay {

@@ -62,15 +62,41 @@ export class Rings {
     this.rings = [];
     this.collected = 0;
     this.total = 8;
+    this.route = 'circle';
+    this.safeVisuals = false;
     this.glowTex = glowTexture();
     this.beamGeo = new THREE.CylinderGeometry(0.82, 1.28, 25, 20, 1, true);
     this.torusGeo = new THREE.TorusGeometry(2.65, 0.145, 10, 54);
     this.torusGeoInner = new THREE.TorusGeometry(2.65, 0.34, 8, 54);
+    this.setCourse('circle', 8);
+  }
+
+  setCourse(route = 'circle', count = 8) {
+    const validRoutes = ['circle', 'figure', 'zigzag'];
+    this.route = validRoutes.includes(route) ? route : 'circle';
+    this.total = [5, 8, 12].includes(Number(count)) ? Number(count) : 8;
+    this.collected = 0;
+    this.current = 0;
+
+    for (const ring of this.rings) {
+      this.group.remove(ring.group);
+      ring.mat.dispose();
+      ring.haloMat.dispose();
+      ring.spriteMat.dispose();
+      ring.beam.material.dispose();
+      ring.group.children.find((child) => child.geometry && child.geometry.type === 'CylinderGeometry')?.geometry.dispose();
+    }
+    this.rings.length = 0;
 
     const placed = [];
     for (let i = 0; i < this.total; i++) {
       const a = Math.PI / 2 - (i / this.total) * Math.PI * 2 - 0.2;
-      let r = 158 + Math.sin(i * 1.7) * 14;
+      const wave = this.route === 'figure'
+        ? Math.sin(a * 2) * 28
+        : this.route === 'zigzag'
+          ? (i % 2 === 0 ? -23 : 23)
+          : Math.sin(i * 1.7) * 14;
+      let r = 158 + wave;
       let x = Math.cos(a) * r;
       let z = Math.sin(a) * r;
       let guard = 0;
@@ -89,7 +115,6 @@ export class Rings {
       const face = Math.atan2(prev.x - x, prev.z - z);
       this.addRing(i, x, z, face);
     }
-    this.current = 0;
   }
 
   addRing(index, x, z, angle) {
@@ -152,6 +177,10 @@ export class Rings {
     });
   }
 
+  setSafeVisuals(enabled) {
+    this.safeVisuals = enabled === true;
+  }
+
   reset() {
     this.collected = 0;
     this.current = 0;
@@ -179,15 +208,15 @@ export class Rings {
       }
       const d = r.pos.distanceTo(boat.pos);
       if (d < nearestD) { nearestD = d; nearest = r; }
-      r.group.position.y = 2.55 + Math.sin(time * 1.1 + r.phase) * 0.12;
-      r.group.rotation.z = Math.sin(time * 0.6 + r.phase) * 0.045;
-      const pulse = 0.5 + 0.5 * Math.sin(time * 2.4 + r.phase);
+      r.group.position.y = 2.55 + (this.safeVisuals ? 0 : Math.sin(time * 1.1 + r.phase) * 0.12);
+      r.group.rotation.z = this.safeVisuals ? 0 : Math.sin(time * 0.6 + r.phase) * 0.045;
+      const pulse = this.safeVisuals ? 0.75 : 0.5 + 0.5 * Math.sin(time * 2.4 + r.phase);
       r.mat.emissiveIntensity = 2.0 + pulse * 1.4;
       r.haloMat.opacity = 0.12 + pulse * 0.1;
       r.spriteMat.opacity = 0.22 + pulse * 0.15;
-      r.beam.material.uniforms.uTime.value = time;
-      r.beam.material.uniforms.uOpacity.value = 0.09 + pulse * 0.10;
-      r.sprite.scale.setScalar(6.7 + pulse * 1.2);
+      r.beam.material.uniforms.uTime.value = this.safeVisuals ? 0 : time;
+      r.beam.material.uniforms.uOpacity.value = this.safeVisuals ? 0.13 : 0.09 + pulse * 0.10;
+      r.sprite.scale.setScalar(this.safeVisuals ? 7.4 : 6.7 + pulse * 1.2);
 
       const dx = boat.pos.x - r.pos.x;
       const dz = boat.pos.z - r.pos.z;
