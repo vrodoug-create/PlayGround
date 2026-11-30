@@ -289,6 +289,7 @@ export class Effects {
       this.rings.push({ mesh, t: 1, dur: 1, scale: 1 });
     }
     this.ringCursor = 0;
+    this.safeVisuals = false;
     this._white = new THREE.Color(0.80, 0.89, 0.94);
     this._gold = new THREE.Color(1.0, 0.62, 0.25);
     this._cyan = new THREE.Color(0.42, 0.96, 1.0);
@@ -343,6 +344,10 @@ export class Effects {
     }
   }
 
+  setSafeVisuals(enabled) {
+    this.safeVisuals = enabled === true;
+  }
+
   reset() {
     this.particles.reset();
     this.wake.reset();
@@ -372,7 +377,8 @@ export class Effects {
     const throttle = Math.max(0, boat.throttle);
     const spray = boat.sprayLevel;
 
-    this.emitAccum += dt * (speed * 2.0 + throttle * 8 + (boat.boosting ? 26 : 0));
+    const safeScale = this.safeVisuals ? 0.35 : 1;
+    this.emitAccum += dt * (speed * 2.0 + throttle * 8 + (boat.boosting ? 26 : 0)) * safeScale;
     const origins = boat.getSprayOrigins();
     let n = Math.min(12, Math.floor(this.emitAccum));
     this.emitAccum -= n;

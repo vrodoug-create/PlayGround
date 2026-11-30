@@ -105,9 +105,13 @@
           <small>BEGIN THE RIDE</small>
         </button>
         <div class="start-meta">
-          <div><b>08</b><span>BEACONS</span></div>
-          <div><b>2:30</b><span>ON THE CLOCK</span></div>
+          <div><b id="maker-beacon-count">08</b><span>BEACONS</span></div>
+          <div><b id="maker-time">2:30</b><span>ON THE CLOCK</span></div>
         </div>
+      </div>
+      <div class="maker-row">
+        <button id="maker-open" class="maker-open" type="button">Route Maker <span>＋</span></button>
+        <label class="safe-toggle"><input id="safe-mode" type="checkbox" /><span></span>Safe visuals</label>
       </div>
       <div class="controls-row">
         <div><kbd>W</kbd><kbd>S</kbd><span>THROTTLE</span></div>
@@ -123,6 +127,23 @@
       <div class="tag">SWELL 1.4 M · WIND 12 KT · WATER 27°C</div>
     </div>
     <div class="credit">REAL-TIME OCEAN · GERSTNER SWELL · PLANAR REFLECTIONS</div>
+  </div>
+
+  <div id="maker" class="overlay hidden">
+    <div class="panel maker-panel">
+      <span class="panel-eyebrow">COURSE STUDIO</span>
+      <h2>ROUTE MAKER</h2>
+      <p>Shape a new route and tune the race before you launch.</p>
+      <div class="maker-fields">
+        <label><span>Route</span><select id="maker-route"><option value="circle">Atoll circuit</option><option value="figure">Figure eight</option><option value="zigzag">Coastal zigzag</option></select></label>
+        <label><span>Beacons</span><select id="maker-count"><option value="5">5 beacons</option><option value="8" selected>8 beacons</option><option value="12">12 beacons</option></select></label>
+        <label><span>Race time</span><select id="maker-time-select"><option value="120">2 minutes</option><option value="150" selected>2:30 minutes</option><option value="210">3:30 minutes</option></select></label>
+      </div>
+      <div class="maker-actions">
+        <button id="maker-apply" class="solid-btn">Apply & close</button>
+        <button id="maker-close" class="ghost-btn">Cancel</button>
+      </div>
+    </div>
   </div>
 
   <div id="pause" class="overlay hidden">

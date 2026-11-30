@@ -34,10 +34,32 @@ const quality = {
   minScale: 0.62,
 };
 
+const SETTINGS_KEY = 'tidebreak.settings.v1';
+const ROUTES = ['circle', 'figure', 'zigzag'];
+const BEACON_COUNTS = [5, 8, 12];
+const RACE_DURATIONS = [120, 150, 210];
+
+function loadSettings() {
+  const defaults = { route: 'circle', count: 8, duration: 150, safeVisuals: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+    return {
+      route: ROUTES.includes(saved.route) ? saved.route : defaults.route,
+      count: BEACON_COUNTS.includes(Number(saved.count)) ? Number(saved.count) : defaults.count,
+      duration: RACE_DURATIONS.includes(Number(saved.duration)) ? Number(saved.duration) : defaults.duration,
+      safeVisuals: saved.safeVisuals === true,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+const settings = loadSettings();
+
 const state = {
   mode: 'menu',
-  timeLeft: 150,
-  totalTime: 150,
+  timeLeft: settings.duration,
+  totalTime: settings.duration,
   score: 0,
   collected: 0,
   launch: 0,
@@ -113,8 +135,8 @@ function drawMinimap(time) {
   g.fillStyle = grad;
   g.fillRect(0, 0, S, S);
 
-  // radar sweep
-  const sweep = time * 0.55;
+  // radar sweep (static in safe visuals; beacon cues remain explicit)
+  const sweep = settings.safeVisuals ? 0 : time * 0.55;
   const sg = g.createConicGradient ? g.createConicGradient(sweep, c, c) : null;
   if (sg) {
     sg.addColorStop(0, 'rgba(126,246,255,0.14)');
@@ -283,7 +305,7 @@ function chaseCamera(dt, time) {
   );
   camera.lookAt(camTarget);
 
-  const shake = cameraShake + (speed / 26) * 0.028 + (boat.boosting ? 0.018 : 0);
+  const shake = settings.safeVisuals ? 0 : cameraShake + (speed / 26) * 0.028 + (boat.boosting ? 0.018 : 0);
   if (shake > 0.001) {
     camera.position.x += (Math.random() - 0.5) * shake;
     camera.position.y += (Math.random() - 0.5) * shake;
@@ -291,7 +313,8 @@ function chaseCamera(dt, time) {
   }
   camera.rotateZ(-boat.roll * 0.08);
 
-  const targetFov = (isNarrow ? 65 : mobile ? 62 : 58) + Math.min(speed, 28) * 0.52 + (boat.boosting ? 5 : 0);
+  const targetFov = (isNarrow ? 65 : mobile ? 62 : 58)
+    + (settings.safeVisuals ? 0 : Math.min(speed, 28) * 0.52 + (boat.boosting ? 5 : 0));
   camera.fov = damp(camera.fov, targetFov, 3.2, dt);
   camera.updateProjectionMatrix();
   cameraShake = Math.max(0, cameraShake - dt * 1.4);
@@ -363,7 +386,8 @@ function startGame() {
   if (state.started) return;
   state.started = true;
   state.mode = 'riding';
-  state.timeLeft = 150;
+  state.timeLeft = settings.duration;
+  state.totalTime = settings.duration;
   state.score = 0;
   state.collected = 0;
   state.ended = false;
@@ -411,7 +435,8 @@ function restartRun() {
   boat.reset();
   rings.reset();
   effects.reset();
-  state.timeLeft = 150;
+  state.timeLeft = settings.duration;
+  state.totalTime = settings.duration;
   state.score = 0;
   state.collected = 0;
   state.ended = false;
@@ -500,6 +525,61 @@ function bindInput() {
   $('resume-btn').addEventListener('click', togglePause);
   $('pause-btn').addEventListener('click', togglePause);
   $('mute-btn').addEventListener('click', toggleMute);
+
+  const maker = $('maker-panel');
+  const syncMenuSummary = () => {
+    $('maker-beacon-count').textContent = String(settings.count).padStart(2, '0');
+    $('maker-time').textContent = fmtTime(settings.duration);
+  };
+  const saveSettings = () => {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage may be unavailable */ }
+  };
+  const applyVisualSettings = () => {
+    document.documentElement.classList.toggle('safe-visuals', settings.safeVisuals);
+    if (rings) {
+      rings.safeVisuals = settings.safeVisuals;
+      rings.setCourse(settings.route, settings.count);
+    }
+    if (effects) effects.setSafeVisuals(settings.safeVisuals);
+    if (post) {
+      post.bloom.strength = settings.safeVisuals ? 0.12 : quality.bloomStrength;
+      post.grade.uniforms.uGrain.value = settings.safeVisuals ? 0.003 : 0.012;
+      post.grade.uniforms.uAberration.value = settings.safeVisuals ? 0.08 : 0.55;
+      post.grade.uniforms.uVignette.value = settings.safeVisuals ? 0.16 : 0.34;
+    }
+  };
+  const openMaker = () => {
+    $('maker-route').value = settings.route;
+    $('maker-count').value = String(settings.count);
+    $('maker-time-select').value = String(settings.duration);
+    maker.classList.remove('hidden');
+  };
+  const closeMaker = () => maker.classList.add('hidden');
+
+  $('maker-open').addEventListener('click', openMaker);
+  $('maker-close').addEventListener('click', closeMaker);
+  maker.addEventListener('click', (e) => { if (e.target === maker) closeMaker(); });
+  $('maker-apply').addEventListener('click', () => {
+    settings.route = ROUTES.includes($('maker-route').value) ? $('maker-route').value : 'circle';
+    settings.count = BEACON_COUNTS.includes(Number($('maker-count').value)) ? Number($('maker-count').value) : 8;
+    settings.duration = RACE_DURATIONS.includes(Number($('maker-time-select').value)) ? Number($('maker-time-select').value) : 150;
+    state.timeLeft = settings.duration;
+    state.totalTime = settings.duration;
+    if (rings) rings.setCourse(settings.route, settings.count);
+    syncMenuSummary();
+    saveSettings();
+    closeMaker();
+  });
+
+  $('safe-mode').checked = settings.safeVisuals;
+  $('safe-mode').addEventListener('change', (e) => {
+    settings.safeVisuals = e.target.checked;
+    applyVisualSettings();
+    syncMenuSummary();
+    saveSettings();
+  });
+  syncMenuSummary();
+  applyVisualSettings();
 
   const stick = $('stick');
   const knob = $('stick-knob');
